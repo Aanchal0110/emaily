@@ -1,0 +1,353 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1760,
+        208
+      ],
+      "id": "f0735c53-5b9a-4ef6-809c-fc58a5de21bb",
+      "name": "Every 15 Minutes1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -1312,
+        208
+      ],
+      "id": "eaec2964-f55a-40d1-9c63-07478af404a2",
+      "name": "Merge Emails1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deduplicate by email `id` field (MSG_ID)\nconst items = $input.all();\nconst seen = new Set();\nconst SKIP_SENDERS = ['info@mbmetalindia.com', 'mayur@mbmetalindia.com'];\n\nconst result = [];\nfor (const item of items) {\n  const msgId = item.json.id;\n  let rawFrom = item.json.from || '';\n  if (typeof rawFrom === 'object' && rawFrom !== null) {\n    if (rawFrom.value && Array.isArray(rawFrom.value) && rawFrom.value[0]) {\n      rawFrom = `${rawFrom.value[0].name || ''} <${rawFrom.value[0].address || ''}>`;\n    } else if (rawFrom.text) {\n      rawFrom = rawFrom.text;\n    } else if (rawFrom.address) {\n      rawFrom = `<${rawFrom.address}>`;\n    } else {\n      rawFrom = JSON.stringify(rawFrom);\n    }\n  }\n  if (Array.isArray(rawFrom)) rawFrom = rawFrom[0];\n  const from = String(rawFrom);\n  \n  if (seen.has(msgId)) continue;\n  seen.add(msgId);\n\n  const isSelf = SKIP_SENDERS.some(s => from.toLowerCase().includes(s));\n  if (isSelf) continue;\n\n  const labels = item.json.labelIds || [];\n  const hasEnquiryLabel = labels.includes('Label_2287472546040512497');\n  const hasInbox = labels.includes('INBOX');\n  \n  result.push({\n    json: {\n      ...item.json,\n      _source: hasEnquiryLabel && hasInbox ? 'Both' : hasEnquiryLabel ? 'Enquiry Label' : 'Inbox Only',\n      _hasEnquiryLabel: hasEnquiryLabel,\n      _msgId: msgId,\n      _threadId: item.json.threadId,\n      _fromAddress: (() => {\n        const match = from.match(/<([^>]+)>/) || from.match(/(\\S+@\\S+)/);\n        return match ? match[1] : from.trim();\n      })(),\n      _fromName: (() => {\n        const match = from.match(/^([^<]+)</);\n        return match ? match[1].trim() : from.split('@')[0];\n      })(),\n      _bodyText: item.json.text || item.json.snippet || ''\n    }\n  });\n}\n\nreturn result;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1088,
+        208
+      ],
+      "id": "2cb371e1-ab12-46f4-ac83-1960ca2c5839",
+      "name": "Deduplicate & Enrich1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Query Supabase for msg_ids already stored, then filter them out.\n// This prevents re-processing emails across workflow runs.\nconst items = $input.all();\nconst msgIds = items.map(item => item.json._msgId).filter(Boolean);\n\nif (msgIds.length === 0) return [];\n\ntry {\n  const apiKey = 'sb_publishable_dYONRNj24KMaEjZaeU8emQ_OoEpOHPc';\n  const existingLeads = await this.helpers.httpRequest({\n    method: 'GET',\n    url: `https://veswgokwzxbruaynqfjn.supabase.co/rest/v1/leads?select=msg_id&msg_id=in.(${msgIds.join(',')})`,\n    headers: {\n      'apikey': apiKey,\n      'Authorization': `Bearer ${apiKey}`,\n      'Content-Type': 'application/json'\n    }\n  });\n\n  const existingIds = new Set(\n    Array.isArray(existingLeads) ? existingLeads.map(r => r.msg_id).filter(Boolean) : []\n  );\n\n  const filtered = items.filter(item => !existingIds.has(item.json._msgId));\n  console.log(`Skipped ${items.length - filtered.length} already-processed email(s), processing ${filtered.length} new.`);\n  return filtered;\n} catch (e) {\n  // On failure, fall through and process all — DB unique constraint is the safety net.\n  console.error('Supabase check failed, processing all items:', e.message);\n  return items;\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        208
+      ],
+      "id": "b9c4d7e2-f1a3-4b56-8c90-d2e5f6a7b8c9",
+      "name": "Filter Already Processed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-content",
+              "leftValue": "={{ $json._bodyText }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        208
+      ],
+      "id": "f40f75d6-cd15-4aa2-bf30-c6e158b7ece5",
+      "name": "Has Email Body?1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI assistant for M B Metal India, a Mumbai-based stainless steel supplier. Extract structured information from this customer enquiry email.\n\n## EMAIL DATA\n- From: {{ $json._fromName }} <{{ $json._fromAddress }}>\n- Subject: {{ $json.subject }}\n- Body:\n{{ $json._bodyText }}\n\n## STEP 0 — DETECT EMAIL SOURCE\nFirst, check if this email is a forwarded buyer enquiry from a marketplace:\n- IndiaMART: sender domain contains \"indiamart.com\" OR body contains \"IndiaMart\" or \"indiamart.com\"\n- TradeIndia: sender domain contains \"tradeindia.com\" OR body mentions \"TradeIndia\"\n- JustDial: sender domain contains \"justdial.com\" OR body mentions \"JustDial\"\n- Direct: anything else\n\nSet `email_source` to one of: \"IndiaMART\", \"TradeIndia\", \"JustDial\", \"Direct\"\n\n## STEP 1 — EXTRACT REAL BUYER DETAILS\n\n### IF email_source is \"IndiaMART\", \"TradeIndia\", or \"JustDial\" (marketplace forwarded email):\nThe FROM address belongs to the marketplace, NOT the actual buyer. The real buyer details are INSIDE the email body.\nLook for a block like this in the body:\n```\nBuyer Name:      → client_name\nName:            → client_name\nCompany Name:    → company_name\nCompany:         → company_name\nEmail ID:        → email (use this, NOT the From address)\nEmail:           → email\nMobile:          → phone\nPhone:           → phone\nContact:         → phone\nLocation:        → delivery_location\nCity:            → delivery_location\n```\nExtract ALL of the above fields directly from those labelled lines.\nIf email is not listed in the body, set email to empty string \"\" (do NOT use the marketplace sender email).\n\n### IF email_source is \"Direct\":\n- `client_name`: Priority: (a) name in email signature at bottom, (b) From display name \"{{ $json._fromName }}\", (c) part before @ in email.\n- `company_name`: Priority: (a) explicit company name in body/signature, (b) derive from email domain in Title Case — but SKIP for personal providers: gmail.com, yahoo.com, yahoo.in, hotmail.com, outlook.com, rediffmail.com.\n- `email`: Use \"{{ $json._fromAddress }}\"\n- `phone`: Extract Indian phone number (10 digits, may start with +91 or 0).\n\n## STEP 2 — EXTRACT OTHER FIELDS (apply to ALL sources)\n- `delivery_location`: City, state, or pincode for delivery.\n- `rfq_reference`: Any RFQ, reference, enquiry ID, or order number.\n- `payment_terms`: Payment conditions (e.g. \"30 days credit\", \"advance\", \"LC\").\n- `budget_mentioned`: true if any budget, price range, or target price is mentioned.\n- `is_urgent`: true if \"urgent\", \"ASAP\", \"immediately\", or \"priority\" appear.\n- `special_requirements`: Array of strings — special conditions, certifications, finish requirements, standards.\n\n## STEP 3 — EXTRACT ITEMS\nExtract an array of `items` from the product/requirement section of the email. Each item:\n- `name`: Short product name (e.g. \"SS 304 Pipe 2 inch\")\n- `description`: COPY the FULL size/spec text EXACTLY as written in the email. Do NOT shorten or paraphrase.\n- `grade`: Material grade (e.g. \"304\", \"316L\", \"202\", \"310S\")\n- `shape`: Product form (e.g. \"Pipe\", \"Sheet\", \"Coil\", \"Round Bar\", \"Angle\", \"Plate\")\n- `specifications`: Additional specs: thickness, length, finish, standard (e.g. \"2mm thk, 2500mm length, No.4 finish\")\n- `quantity`: Numeric quantity only\n- `unit`: Unit of measure (\"kg\", \"pcs\", \"meter\", \"MT\", \"sheet\", \"coil\")\n\nReturn ONLY valid JSON with this exact structure (no markdown, no explanation):\n{\"email_source\": \"Direct\", \"client_name\": \"\", \"company_name\": \"\", \"email\": \"\", \"phone\": \"\", \"delivery_location\": \"\", \"rfq_reference\": \"\", \"payment_terms\": \"\", \"budget_mentioned\": false, \"is_urgent\": false, \"special_requirements\": [], \"items\": []}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        -432,
+        128
+      ],
+      "id": "45befe07-b1c0-4a0f-a66d-bfa1f2e76387",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "jsCode": "const llmItems = $input.all();\nconst originalEmails = $('Deduplicate & Enrich1').all(); // Or Has Email Body? if that filters\n// Since Has Email Body? filters out emails, we need to match by index if we used true branch.\n// To be absolutely safe, let's just get the original items from Deduplicate & Enrich1 and match by sequence.\n// Actually, if Basic LLM Chain receives N items, they correspond exactly to the inputs it got.\n// But $input.all() here gets the LLM output.\n// It's safer to get the items from 'Has Email Body?1' since that was the direct parent of the LLM.\nconst sourceEmails = $('Has Email Body?1').all(0, 0);\n\nconst result = [];\nconst now = new Date();\nconst dateStr = now.toISOString().slice(0,10).replace(/-/g,'');\n\nfor (let i = 0; i < llmItems.length; i++) {\n  const rawText = llmItems[i].json.text || \"{}\";\n  const original = sourceEmails[i] ? sourceEmails[i].json : {};\n  \n  let extracted = {};\n  try {\n    const cleanJson = rawText.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n    extracted = JSON.parse(cleanJson);\n  } catch(e) {\n    console.error(\"JSON Parsing failed for item \" + i);\n  }\n  \n  const shortId = original._msgId ? original._msgId.slice(-4).toUpperCase() : Math.random().toString(36).slice(-4).toUpperCase();\n\n  result.push({\n    json: {\n      msg_id: original._msgId || '',\n      thread_id: original._threadId || '',\n      source: original._source || 'Unknown',\n      has_enquiry_label: original._hasEnquiryLabel || false,\n      email_source: extracted.email_source || 'Direct',\n      client_name: extracted.client_name || original._fromName || 'Unknown',\n      company_name: extracted.company_name || 'Unknown',\n      email: extracted.email || (extracted.email_source === 'Direct' ? original._fromAddress : '') || '',\n      phone: extracted.phone || '',\n      delivery_location: extracted.delivery_location || '',\n      rfq_reference: extracted.rfq_reference || '',\n      payment_terms: extracted.payment_terms || '',\n      budget_mentioned: extracted.budget_mentioned || false,\n      is_urgent: extracted.is_urgent || false,\n      special_requirements: extracted.special_requirements || [],\n      subject: original.subject || '',\n      message: original._bodyText || '',\n      items: extracted.items || [],\n      status: 'new',\n      quotation_no: `MBMI-${dateStr}-${shortId}`,\n      amount: 0,\n      received_at: original.date || now.toISOString()\n    }\n  });\n}\n\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        128
+      ],
+      "id": "5776ffb0-3f6e-4dc6-babb-c529fa1fc17d",
+      "name": "Build Lead Payload1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://veswgokwzxbruaynqfjn.supabase.co/rest/v1/leads",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable_dYONRNj24KMaEjZaeU8emQ_OoEpOHPc"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer sb_publishable_dYONRNj24KMaEjZaeU8emQ_OoEpOHPc"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=ignore-duplicates,return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        128
+      ],
+      "id": "061867c2-8f76-48d9-af54-8b61d1b1a581",
+      "name": "Insert Lead to Supabase1"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 10,
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "Label_2287472546040512497"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -1536,
+        80
+      ],
+      "id": "16cb2a52-5af2-43f0-a6f3-9f2a31bec7c0",
+      "name": "Get Enquiry Label Emails3",
+      "webhookId": "1d99d7f6-482e-4df6-8529-4b79055580a0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "cdkfNvhOujzR7SIJ",
+          "name": "Mayur email"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 10,
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ],
+          "q": "is:unread"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -1536,
+        320
+      ],
+      "id": "16515019-e0b1-4e99-88ff-576bbe624752",
+      "name": "Get Inbox Emails3",
+      "webhookId": "eaff0a3d-f630-4e15-ab9f-751bc3a00a11",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "cdkfNvhOujzR7SIJ",
+          "name": "Mayur email"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        352
+      ],
+      "id": "3b7f5d45-f939-40ef-9bc6-c806d6781225",
+      "name": "Gemini 1.5 Pro3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0PWmp06oEQgmSHyB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes1": {
+      "main": [
+        [
+          {
+            "node": "Get Enquiry Label Emails3",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Inbox Emails3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Emails1": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate & Enrich1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate & Enrich1": {
+      "main": [
+        [
+          {
+            "node": "Filter Already Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Already Processed": {
+      "main": [
+        [
+          {
+            "node": "Has Email Body?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Email Body?1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Build Lead Payload1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lead Payload1": {
+      "main": [
+        [
+          {
+            "node": "Insert Lead to Supabase1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Enquiry Label Emails3": {
+      "main": [
+        [
+          {
+            "node": "Merge Emails1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Inbox Emails3": {
+      "main": [
+        [
+          {
+            "node": "Merge Emails1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Gemini 1.5 Pro3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
