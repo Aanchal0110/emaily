@@ -38,7 +38,7 @@ export function SendEmailModal({ lead, onClose, onSent }: SendEmailModalProps) {
   const handleSend = async (isDraft = false) => {
     setIsSending(true);
     try {
-      const webhookUrl = import.meta.env.VITE_N8N_WEBHOOK_URL || 'http://localhost:5678/webhook/send-quotation';
+      const webhookUrl = import.meta.env.VITE_N8N_WEBHOOK_URL || 'https://n8n.rahtsaaai.com/webhook/send-quotation';
       const response = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
