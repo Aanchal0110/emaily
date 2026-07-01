@@ -24,15 +24,32 @@ const FOLLOWUP_TYPES = ['call', 'email', 'meeting', 'whatsapp'] as const;
 
 export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmail }: QuotationEditorProps) {
   const [items, setItems] = useState<QuotationItem[]>(
-    (lead.items ?? []).map((item, index) => ({
-      ...item,
-      id: item.id || `item-${index}-${Date.now()}`,
-      unit: item.unit || 'kg',
-      category: item.category || '',
-    }))
+    (lead.items ?? []).map((item, index) => {
+      // n8n-extracted items only carry name/description/specifications/quantity/unit —
+      // unitPrice / tax / total are missing, which produced ₹NaN totals. Default them.
+      const quantity  = Number(item.quantity)  || 0;
+      const unitPrice = Number(item.unitPrice) || 0;
+      const tax       = item.tax === undefined || item.tax === null || isNaN(Number(item.tax)) ? 18 : Number(item.tax);
+      // Fold any extracted grade/shape/specifications into the description so it survives editing.
+      const raw = item as unknown as Record<string, unknown>;
+      const extra = [raw.grade, raw.shape, raw.specifications].filter(Boolean).join(' · ');
+      const description = item.description || extra || '';
+      return {
+        ...item,
+        id: item.id || `item-${index}-${Date.now()}`,
+        unit: item.unit || 'kg',
+        category: item.category || '',
+        description,
+        quantity,
+        unitPrice,
+        tax,
+        total: quantity * unitPrice * (1 + tax / 100),
+      };
+    })
   );
   const [followup, setFollowup] = useState(lead.followupReminder ?? null);
-  const [emailOpen, setEmailOpen] = useState(true);
+  // Collapsed by default so the quotation table is the focus (esp. on mobile).
+  const [emailOpen, setEmailOpen] = useState(false);
 
   const source = lead.emailSource || 'Direct';
   const sourceColor = SOURCE_COLORS[source] || SOURCE_COLORS.Direct;
@@ -62,8 +79,8 @@ export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmai
   };
 
   // ── totals ──────────────────────────────────────────────────────
-  const subtotal   = items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
-  const totalTax   = items.reduce((s, i) => s + (i.quantity * i.unitPrice * i.tax) / 100, 0);
+  const subtotal   = items.reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.unitPrice) || 0), 0);
+  const totalTax   = items.reduce((s, i) => s + ((Number(i.quantity) || 0) * (Number(i.unitPrice) || 0) * (Number(i.tax) || 0)) / 100, 0);
   const grandTotal = subtotal + totalTax;
 
   const handleSave = () =>
@@ -109,10 +126,11 @@ export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmai
         </div>
       </div>
 
-      <div className="flex gap-4 flex-1 min-h-0 overflow-hidden">
+      <div className="flex flex-col lg:flex-row gap-4 flex-1 min-h-0 lg:overflow-hidden overflow-y-auto">
 
         {/* ── left: original email + follow-up ─────────────────── */}
-        <div className="w-72 flex-shrink-0 flex flex-col gap-3 overflow-y-auto">
+        {/* On mobile this stacks BELOW the quote table (order-2) so the quote is the focus. */}
+        <div className="w-full lg:w-72 flex-shrink-0 flex flex-col gap-3 lg:overflow-y-auto order-2 lg:order-1">
 
           {/* Original enquiry */}
           <div className="bg-card border border-border rounded-xl overflow-hidden">
@@ -125,7 +143,9 @@ export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmai
                 <span className="text-sm font-semibold text-foreground">Original Enquiry</span>
                 <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${sourceColor}`}>{source}</span>
               </div>
-              {emailOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+              <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                {emailOpen ? <>Hide <ChevronUp className="w-4 h-4" /></> : <>View Email <ChevronDown className="w-4 h-4" /></>}
+              </span>
             </button>
 
             {emailOpen && (
@@ -218,7 +238,7 @@ export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmai
         </div>
 
         {/* ── right: quotation table ────────────────────────────── */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 lg:overflow-hidden order-1 lg:order-2">
           <div className="bg-card rounded-xl border border-border overflow-auto flex-1">
             <table className="w-full min-w-[700px]">
               <thead className="sticky top-0 z-10">
@@ -251,7 +271,7 @@ export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmai
                       </select>
                     </td>
 
-                    {/* Item name */}
+                    {/* Item name + extracted spec */}
                     <td className="px-3 py-2">
                       <input
                         type="text"
@@ -259,6 +279,13 @@ export function QuotationEditor({ lead, onBack, onSave, onPreviewPDF, onSendEmai
                         onChange={e => updateItem(item.id, 'name', e.target.value)}
                         placeholder="e.g. SS 304 Pipe 2 inch"
                         className="w-full bg-transparent text-sm text-foreground focus:outline-none focus:bg-background focus:ring-1 focus:ring-primary/20 rounded px-1 py-1 placeholder:text-muted-foreground/40"
+                      />
+                      <input
+                        type="text"
+                        value={item.description || ''}
+                        onChange={e => updateItem(item.id, 'description', e.target.value)}
+                        placeholder="Specification / size from enquiry"
+                        className="w-full bg-transparent text-[11px] text-muted-foreground focus:outline-none focus:bg-background focus:ring-1 focus:ring-primary/20 rounded px-1 py-0.5 placeholder:text-muted-foreground/30"
                       />
                     </td>
 

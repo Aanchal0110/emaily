@@ -14,10 +14,10 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -1760,
-        208
+        5824,
+        3184
       ],
-      "id": "f0735c53-5b9a-4ef6-809c-fc58a5de21bb",
+      "id": "79233c04-e5c7-4d17-9b2e-5077efd898d6",
       "name": "Every 15 Minutes1"
     },
     {
@@ -25,10 +25,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
       "position": [
-        -1312,
-        208
+        6272,
+        3184
       ],
-      "id": "eaec2964-f55a-40d1-9c63-07478af404a2",
+      "id": "f4ba770a-df0f-43d5-9f4c-6c3d686ab89e",
       "name": "Merge Emails1"
     },
     {
@@ -38,10 +38,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1088,
-        208
+        6496,
+        3184
       ],
-      "id": "2cb371e1-ab12-46f4-ac83-1960ca2c5839",
+      "id": "9ef97a68-a3d9-477d-b81d-7858ccd0d9bd",
       "name": "Deduplicate & Enrich1"
     },
     {
@@ -51,10 +51,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -880,
-        208
+        6704,
+        3184
       ],
-      "id": "b9c4d7e2-f1a3-4b56-8c90-d2e5f6a7b8c9",
+      "id": "b417b567-d9bd-4307-b68d-45948c24d364",
       "name": "Filter Already Processed"
     },
     {
@@ -83,24 +83,24 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        -656,
-        208
+        6928,
+        3184
       ],
-      "id": "f40f75d6-cd15-4aa2-bf30-c6e158b7ece5",
+      "id": "3734b2dd-d4cb-4578-a756-339c737ce5a2",
       "name": "Has Email Body?1"
     },
     {
       "parameters": {
         "promptType": "define",
-        "text": "=You are an AI assistant for M B Metal India, a Mumbai-based stainless steel supplier. Extract structured information from this customer enquiry email.\n\n## EMAIL DATA\n- From: {{ $json._fromName }} <{{ $json._fromAddress }}>\n- Subject: {{ $json.subject }}\n- Body:\n{{ $json._bodyText }}\n\n## STEP 0 — DETECT EMAIL SOURCE\nFirst, check if this email is a forwarded buyer enquiry from a marketplace:\n- IndiaMART: sender domain contains \"indiamart.com\" OR body contains \"IndiaMart\" or \"indiamart.com\"\n- TradeIndia: sender domain contains \"tradeindia.com\" OR body mentions \"TradeIndia\"\n- JustDial: sender domain contains \"justdial.com\" OR body mentions \"JustDial\"\n- Direct: anything else\n\nSet `email_source` to one of: \"IndiaMART\", \"TradeIndia\", \"JustDial\", \"Direct\"\n\n## STEP 1 — EXTRACT REAL BUYER DETAILS\n\n### IF email_source is \"IndiaMART\", \"TradeIndia\", or \"JustDial\" (marketplace forwarded email):\nThe FROM address belongs to the marketplace, NOT the actual buyer. The real buyer details are INSIDE the email body.\nLook for a block like this in the body:\n```\nBuyer Name:      → client_name\nName:            → client_name\nCompany Name:    → company_name\nCompany:         → company_name\nEmail ID:        → email (use this, NOT the From address)\nEmail:           → email\nMobile:          → phone\nPhone:           → phone\nContact:         → phone\nLocation:        → delivery_location\nCity:            → delivery_location\n```\nExtract ALL of the above fields directly from those labelled lines.\nIf email is not listed in the body, set email to empty string \"\" (do NOT use the marketplace sender email).\n\n### IF email_source is \"Direct\":\n- `client_name`: Priority: (a) name in email signature at bottom, (b) From display name \"{{ $json._fromName }}\", (c) part before @ in email.\n- `company_name`: Priority: (a) explicit company name in body/signature, (b) derive from email domain in Title Case — but SKIP for personal providers: gmail.com, yahoo.com, yahoo.in, hotmail.com, outlook.com, rediffmail.com.\n- `email`: Use \"{{ $json._fromAddress }}\"\n- `phone`: Extract Indian phone number (10 digits, may start with +91 or 0).\n\n## STEP 2 — EXTRACT OTHER FIELDS (apply to ALL sources)\n- `delivery_location`: City, state, or pincode for delivery.\n- `rfq_reference`: Any RFQ, reference, enquiry ID, or order number.\n- `payment_terms`: Payment conditions (e.g. \"30 days credit\", \"advance\", \"LC\").\n- `budget_mentioned`: true if any budget, price range, or target price is mentioned.\n- `is_urgent`: true if \"urgent\", \"ASAP\", \"immediately\", or \"priority\" appear.\n- `special_requirements`: Array of strings — special conditions, certifications, finish requirements, standards.\n\n## STEP 3 — EXTRACT ITEMS\nExtract an array of `items` from the product/requirement section of the email. Each item:\n- `name`: Short product name (e.g. \"SS 304 Pipe 2 inch\")\n- `description`: COPY the FULL size/spec text EXACTLY as written in the email. Do NOT shorten or paraphrase.\n- `grade`: Material grade (e.g. \"304\", \"316L\", \"202\", \"310S\")\n- `shape`: Product form (e.g. \"Pipe\", \"Sheet\", \"Coil\", \"Round Bar\", \"Angle\", \"Plate\")\n- `specifications`: Additional specs: thickness, length, finish, standard (e.g. \"2mm thk, 2500mm length, No.4 finish\")\n- `quantity`: Numeric quantity only\n- `unit`: Unit of measure (\"kg\", \"pcs\", \"meter\", \"MT\", \"sheet\", \"coil\")\n\nReturn ONLY valid JSON with this exact structure (no markdown, no explanation):\n{\"email_source\": \"Direct\", \"client_name\": \"\", \"company_name\": \"\", \"email\": \"\", \"phone\": \"\", \"delivery_location\": \"\", \"rfq_reference\": \"\", \"payment_terms\": \"\", \"budget_mentioned\": false, \"is_urgent\": false, \"special_requirements\": [], \"items\": []}"
+        "text": "=You are an AI assistant for M B Metal India, a Mumbai-based stainless steel supplier. Extract structured information from this customer enquiry email.\n\n## EMAIL DATA\n- From: {{ $json._fromName }} <{{ $json._fromAddress }}>\n- Subject: {{ $json.subject }}\n- Body:\n{{ $json._bodyText }}\n\n## STEP 0 — DETECT EMAIL SOURCE\nFirst, check if this email is a forwarded buyer enquiry from a marketplace:\n- IndiaMART: sender domain contains \"indiamart.com\" OR body contains \"IndiaMart\" or \"indiamart.com\"\n- TradeIndia: sender domain contains \"tradeindia.com\" OR body mentions \"TradeIndia\"\n- JustDial: sender domain contains \"justdial.com\" OR body mentions \"JustDial\"\n- Direct: anything else\n\nSet `email_source` to one of: \"IndiaMART\", \"TradeIndia\", \"JustDial\", \"Direct\"\n\n## STEP 1 — EXTRACT REAL BUYER DETAILS\n\n### IF email_source is \"IndiaMART\":\nIndiaMART buy-lead bodies are POSITIONAL, not labelled (there is no \"Name:\" or \"Phone:\" prefix). The \"Buyer's Contact Details:\" block always follows this order: badge line → buyer name → zero or more company/location line(s) → phone number → optional E-mail line → blank line → \"Member Since:\". The badge line and the company/location line vary in format across emails — match by POSITION and SHAPE, not exact text. Two real examples:\n```\nBuyer's Contact Details:\nPhone ✓\nVijayalakshmi\n, Cuddalore, TN\n+91-8124344985\n\nMember Since: 1 month\nBuylead Details:\n```\n```\nBuyer's Contact Details:\nPhone ✓\tEmail ✓\nHimansu Patel\nMeghmani Organic Limited. Ankleshwar - 394116, GJ\n+91-9662697322\nE-mail: purchase.panoli@meghmani.com\n\nMember Since: 6+ years\nBuylead Details:\n```\n- `client_name`: the first non-empty line after the badge line (the badge line itself may have \"Phone ✓\" and/or \"Email ✓\" on it, possibly tab- or space-separated — skip it and any line that is ONLY badge text).\n- The line(s) between the name and the phone-number-shaped line hold company/location info. Apply these in order:\n  - If a line starts with a comma (e.g. \", Cuddalore, TN\") → it is location only: `delivery_location` = the text after the leading comma/space, `company_name` = \"\".\n  - If a line does NOT start with a comma and contains \". \" splitting it into two parts where the second part looks like a place (city/state/pincode, e.g. \"Ankleshwar - 394116, GJ\") → the first part is `company_name` (e.g. \"Meghmani Organic Limited\") and the second part is `delivery_location`.\n  - If no such line exists between name and phone, leave both as \"\" (location may instead come from elsewhere in the email, e.g. the Buylead Details section).\n- `phone`: the phone-number-shaped line (e.g. \"+91-8124344985\" or \"+91-9662697322\") in that block.\n- `email`: ONLY use a value from a \"E-mail:\" or \"Email ID:\" line that appears INSIDE the Buyer's Contact Details block — i.e. BEFORE the \"Member Since:\" line (this line only exists when the buyer's email is verified). If no such line appears before \"Member Since:\", set email to \"\".\n\nCRITICAL — IGNORE THE FOOTER: every IndiaMART email ends with a \"Reply To This Message\" block containing INDIAMART'S OWN contact details, e.g. \"Email: buyleads@indiamart.com\", \"Call Us : 096-9696-9696\". This is IndiaMART's email/phone, NOT the buyer's. NEVER use anything from \"Reply To This Message\" onward, or any \"buyleads@indiamart.com\"-style address, for client_name, email, or phone.\n\n### IF email_source is \"TradeIndia\" or \"JustDial\":\nThe FROM address belongs to the marketplace, NOT the actual buyer. Look for labelled lines in the body:\n```\nBuyer Name:      → client_name\nName:            → client_name\nCompany Name:    → company_name\nCompany:         → company_name\nEmail ID:        → email (use this, NOT the From address)\nMobile:          → phone\nPhone:           → phone\nContact:         → phone\nLocation:        → delivery_location\nCity:            → delivery_location\n```\nNEVER use the marketplace's own \"contact us\"/\"reply to\" footer email or phone — only the labelled buyer fields above. If email is not listed in the body, set email to empty string \"\".\n\n### IF email_source is \"Direct\":\n- `client_name`: Priority: (a) name in email signature at bottom, (b) From display name \"{{ $json._fromName }}\", (c) part before @ in email.\n- `company_name`: Priority: (a) explicit company name in body/signature, (b) derive from email domain in Title Case — but SKIP for personal providers: gmail.com, yahoo.com, yahoo.in, hotmail.com, outlook.com, rediffmail.com.\n- `email`: Use \"{{ $json._fromAddress }}\"\n- `phone`: Extract Indian phone number (10 digits, may start with +91 or 0).\n\n## STEP 2 — EXTRACT OTHER FIELDS (apply to ALL sources)\n- `delivery_location`: City, state, or pincode for delivery.\n- `rfq_reference`: Any RFQ, reference, enquiry ID, or order number.\n- `payment_terms`: Payment conditions (e.g. \"30 days credit\", \"advance\", \"LC\").\n- `budget_mentioned`: true if any budget, price range, or target price is mentioned.\n- `is_urgent`: true if \"urgent\", \"ASAP\", \"immediately\", or \"priority\" appear.\n- `special_requirements`: Array of strings — special conditions, certifications, finish requirements, standards.\n\n## STEP 3 — EXTRACT ITEMS\nExtract an array of `items` from the product/requirement section of the email. Each item:\n- `name`: Short product name (e.g. \"SS 304 Pipe 2 inch\")\n- `description`: COPY the FULL size/spec text EXACTLY as written in the email. Do NOT shorten or paraphrase.\n- `grade`: Material grade (e.g. \"304\", \"316L\", \"202\", \"310S\")\n- `shape`: Product form (e.g. \"Pipe\", \"Sheet\", \"Coil\", \"Round Bar\", \"Angle\", \"Plate\")\n- `specifications`: Additional specs: thickness, length, finish, standard (e.g. \"2mm thk, 2500mm length, No.4 finish\")\n- `quantity`: Numeric quantity only\n- `unit`: Unit of measure (\"kg\", \"pcs\", \"meter\", \"MT\", \"sheet\", \"coil\")\n\nReturn ONLY valid JSON with this exact structure (no markdown, no explanation):\n{\"email_source\": \"Direct\", \"client_name\": \"\", \"company_name\": \"\", \"email\": \"\", \"phone\": \"\", \"delivery_location\": \"\", \"rfq_reference\": \"\", \"payment_terms\": \"\", \"budget_mentioned\": false, \"is_urgent\": false, \"special_requirements\": [], \"items\": []}"
       },
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.4,
       "position": [
-        -432,
-        128
+        7152,
+        3104
       ],
-      "id": "45befe07-b1c0-4a0f-a66d-bfa1f2e76387",
+      "id": "56e45d26-0bb1-4522-9890-f3b15e9c21bf",
       "name": "Basic LLM Chain"
     },
     {
@@ -110,10 +110,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -160,
-        128
+        7424,
+        3104
       ],
-      "id": "5776ffb0-3f6e-4dc6-babb-c529fa1fc17d",
+      "id": "5eeb4a78-71e8-403e-8119-1ba34b9fc41c",
       "name": "Build Lead Payload1"
     },
     {
@@ -149,10 +149,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        64,
-        128
+        7648,
+        3104
       ],
-      "id": "061867c2-8f76-48d9-af54-8b61d1b1a581",
+      "id": "0226e99a-d07d-43ce-a9b0-963ddd930f78",
       "name": "Insert Lead to Supabase1"
     },
     {
@@ -170,10 +170,10 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        -1536,
-        80
+        6048,
+        3056
       ],
-      "id": "16cb2a52-5af2-43f0-a6f3-9f2a31bec7c0",
+      "id": "536d02ae-e3be-4a30-ab07-f947f39e9fb9",
       "name": "Get Enquiry Label Emails3",
       "webhookId": "1d99d7f6-482e-4df6-8529-4b79055580a0",
       "credentials": {
@@ -190,7 +190,7 @@
         "simple": false,
         "filters": {
           "labelIds": [
-            "INBOX"
+            "Label_3393063082663237526"
           ],
           "q": "is:unread"
         },
@@ -199,10 +199,10 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        -1536,
-        320
+        6048,
+        3296
       ],
-      "id": "16515019-e0b1-4e99-88ff-576bbe624752",
+      "id": "b5bb8dcc-ada0-451d-bc21-1b26b835c42d",
       "name": "Get Inbox Emails3",
       "webhookId": "eaff0a3d-f630-4e15-ab9f-751bc3a00a11",
       "credentials": {
@@ -219,10 +219,10 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
       "position": [
-        -432,
-        352
+        7152,
+        3328
       ],
-      "id": "3b7f5d45-f939-40ef-9bc6-c806d6781225",
+      "id": "a925335e-d0f8-4e6a-aa39-74b2f5f0e705",
       "name": "Gemini 1.5 Pro3",
       "credentials": {
         "googlePalmApi": {
@@ -290,8 +290,7 @@
             "type": "main",
             "index": 0
           }
-        ],
-        []
+        ]
       ]
     },
     "Basic LLM Chain": {
@@ -349,5 +348,9 @@
         ]
       ]
     }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "88021c8fb698c4e149ac2f1449dbadd35d027ae6cd866e27cc83be14713eb3c0"
   }
 }

@@ -7,6 +7,13 @@ interface LeadPipelineProps {
   selectedLeadId?: string;
 }
 
+const SOURCE_BADGE: Record<string, string> = {
+  IndiaMART:  'bg-orange-100 text-orange-700 border-orange-200',
+  TradeIndia: 'bg-blue-100 text-blue-700 border-blue-200',
+  JustDial:   'bg-red-100 text-red-700 border-red-200',
+  Direct:     'bg-muted text-muted-foreground border-border',
+};
+
 const statusColors: Record<string, string> = {
   'new': 'bg-info/10 text-info',
   'email-received': 'bg-primary/10 text-primary',
@@ -46,7 +53,12 @@ export function LeadPipeline({ leads, onSelectLead, selectedLeadId }: LeadPipeli
                 >
                   <div className="flex items-start justify-between mb-2">
                     <div>
-                      <h4 className="font-semibold text-sm text-foreground">{lead.clientName}</h4>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-semibold text-sm text-foreground">{lead.clientName}</h4>
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${SOURCE_BADGE[lead.emailSource || 'Direct'] || SOURCE_BADGE.Direct}`}>
+                          {lead.emailSource || 'Direct'}
+                        </span>
+                      </div>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
                         <Building2 className="w-3 h-3" />
                         {lead.companyName}

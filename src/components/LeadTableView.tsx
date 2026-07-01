@@ -17,6 +17,13 @@ interface LeadTableViewProps {
   onPreviewPDF: (lead: Lead) => void;
 }
 
+const SOURCE_BADGE: Record<string, string> = {
+  IndiaMART:  'bg-orange-100 text-orange-700 border-orange-200',
+  TradeIndia: 'bg-blue-100 text-blue-700 border-blue-200',
+  JustDial:   'bg-red-100 text-red-700 border-red-200',
+  Direct:     'bg-muted text-muted-foreground border-border',
+};
+
 const statusBadge: Record<string, string> = {
   'new': 'bg-info/10 text-info border-info/20',
   'email-received': 'bg-primary/10 text-primary border-primary/20',
@@ -120,14 +127,26 @@ export function LeadTableView(props: LeadTableViewProps) {
           const ReminderIcon = reminder ? (reminderTypeIcons[reminder.type] || CalendarClock) : CalendarClock;
           const overdue = reminder && isOverdue(reminder.date);
 
+          const source = lead.emailSource || 'Direct';
+          const sourceClass = SOURCE_BADGE[source] || SOURCE_BADGE.Direct;
+
           return (
-            <div key={lead.id} className="bg-card rounded-xl border border-border p-4">
+            <div
+              key={lead.id}
+              onClick={() => props.onEditQuote(lead)}
+              className="bg-card rounded-xl border border-border p-4 cursor-pointer hover:border-primary/40 hover:shadow-sm transition-all"
+            >
               <div className="flex items-start justify-between mb-2">
-                <div>
-                  <h3 className="font-semibold text-sm text-foreground">{lead.clientName}</h3>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-semibold text-sm text-foreground">{lead.clientName}</h3>
+                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${sourceClass}`}>{source}</span>
+                  </div>
                   <p className="text-xs text-muted-foreground">{lead.companyName}</p>
                 </div>
-                <LeadActions lead={lead} {...props} />
+                <div onClick={e => e.stopPropagation()}>
+                  <LeadActions lead={lead} {...props} />
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium border ${statusBadge[lead.status] || 'bg-muted text-muted-foreground border-border'}`}>
@@ -177,10 +196,21 @@ export function LeadTableView(props: LeadTableViewProps) {
                 const reminder = lead.followupReminder;
                 const ReminderIcon = reminder ? (reminderTypeIcons[reminder.type] || CalendarClock) : CalendarClock;
                 const overdue = reminder && isOverdue(reminder.date);
+                const source = lead.emailSource || 'Direct';
+                const sourceClass = SOURCE_BADGE[source] || SOURCE_BADGE.Direct;
 
                 return (
-                  <tr key={lead.id} className="border-t border-border hover:bg-muted/30 transition-colors align-top">
-                    <td className="px-4 py-4"><span className="font-semibold text-sm text-foreground">{lead.clientName}</span></td>
+                  <tr
+                    key={lead.id}
+                    onClick={() => props.onEditQuote(lead)}
+                    className="border-t border-border hover:bg-muted/30 transition-colors align-top cursor-pointer"
+                  >
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-sm text-foreground">{lead.clientName}</span>
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${sourceClass}`}>{source}</span>
+                      </div>
+                    </td>
                     <td className="px-4 py-4 text-sm text-muted-foreground whitespace-nowrap">{lead.phone}</td>
                     <td className="px-4 py-4 text-sm text-muted-foreground">{lead.companyName}</td>
                     <td className="px-4 py-4 text-sm text-right font-medium text-foreground whitespace-nowrap">{lead.amount > 0 ? formatCurrency(lead.amount) : '—'}</td>
@@ -215,7 +245,7 @@ export function LeadTableView(props: LeadTableViewProps) {
                     <td className="px-4 py-4 text-sm text-muted-foreground whitespace-nowrap">
                       {new Date(lead.dateReceived).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
                       <LeadActions lead={lead} {...props} />
                     </td>
                   </tr>
